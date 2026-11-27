@@ -32,15 +32,29 @@ export const RETAILERS = [
     name: "Ulta",
     hostname: /ulta\.com/,
     getProductName: () => {
-      const h1 = document.querySelector("h1.ProductMainSection__productName, h1[class*='productName'], .ProductDetail h1");
-      return h1?.textContent?.trim() ?? null;
+      // Ulta's current h1 structure: <h1 class="Text-ds..."><span>(brand link)</span><span class="Text-ds--title-5">Product Name</span></h1>
+      const titleSpan = document.querySelector("h1 span[class*='title']");
+      if (titleSpan?.textContent?.trim()) return titleSpan.textContent.trim();
+      // Fallback: strip the brand anchor from the full h1 text
+      const h1 = document.querySelector("h1");
+      if (!h1) return null;
+      const brandLink = h1.querySelector("a");
+      if (brandLink) {
+        const full = h1.textContent?.trim() ?? "";
+        const brand = brandLink.textContent?.trim() ?? "";
+        return full.startsWith(brand) ? full.slice(brand.length).trim() || null : full || null;
+      }
+      return h1.textContent?.trim() ?? null;
     },
     getBrandName: () => {
-      const brand = document.querySelector(".ProductMainSection__brandName, [class*='brandName'], .brand-name");
+      const brandLink = document.querySelector("h1 a[href*='/brand/']");
+      if (brandLink?.textContent?.trim()) return brandLink.textContent.trim();
+      const brand = document.querySelector(".ProductMainSection__brandName");
       return brand?.textContent?.trim() ?? null;
     },
     getInjectTarget: () =>
-      document.querySelector(".ProductMainSection__price, [class*='ProductAddToCart'], .product-add-to-bag") ??
+      document.querySelector("[class*='ProductMainSection__price']") ??
+      document.querySelector("[class*='ProductAddToCart'], .product-add-to-bag") ??
       document.querySelector("h1"),
     injectPosition: "beforebegin",
   },

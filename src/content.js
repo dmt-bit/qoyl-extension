@@ -323,7 +323,9 @@ async function run() {
 
   renderLoading(target, position);
 
-  const freshTarget = retailer.getInjectTarget() ?? target;
+  // Do NOT re-query the inject target after inserting the loading badge —
+  // the DOM shift can cause the selector to return null or the badge itself.
+  // Reuse the same `target` reference throughout.
 
   try {
     const session = await getSession();
@@ -339,19 +341,19 @@ async function run() {
     });
 
     if (res.status === 401) {
-      renderSignIn(freshTarget, position);
+      renderSignIn(target, position);
       return;
     }
 
     if (!res.ok) {
-      renderError(freshTarget, position);
+      renderError(target, position);
       return;
     }
 
     const data = await res.json();
-    renderScore(freshTarget, position, { ...data, curType: curlType ?? data.curlType });
+    renderScore(target, position, { ...data, curType: curlType ?? data.curlType });
   } catch {
-    renderError(freshTarget, position);
+    renderError(target, position);
   }
 }
 
@@ -367,7 +369,15 @@ function scheduleRun() {
 
 scheduleRun();
 
-const observer = new MutationObserver(() => {
+const observer = new MutationObserver((mutations) => {
+  // Ignore mutations caused by our own badge being inserted/removed
+  const onlyOurBadge = mutations.every((m) =>
+    Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).every(
+      (n) => n.nodeType === 1 && (n.id === BADGE_ID || n.contains?.(document.getElementById(BADGE_ID)))
+    )
+  );
+  if (onlyOurBadge) return;
+
   if (location.href !== lastUrl) {
     lastUrl = location.href;
     removeBadge();
