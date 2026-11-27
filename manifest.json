@@ -20,7 +20,9 @@
   },
   "permissions": [
     "storage",
-    "identity"
+    "identity",
+    "scripting",
+    "tabs"
   ],
   "host_permissions": [
     "https://qoyl.live/*",
@@ -52,7 +54,7 @@
     {
       "matches": ["https://qoyl.live/auth/extension-callback*"],
       "js": ["src/auth-relay.js"],
-      "run_at": "document_start"
+      "run_at": "document_idle"
     }
   ],
   "background": {

@@ -3,6 +3,7 @@
 
 const QOYL_AUTH_URL = "https://qoyl.live/auth?from=extension";
 const QOYL_ORIGIN = "https://qoyl.live";
+const QOYL_CALLBACK_PATH = "/auth/extension-callback";
 const STORAGE_KEYS = ["qoyl_access_token", "qoyl_user_id", "qoyl_curl_type", "qoyl_email"];
 
 // Listen for messages from the popup
@@ -28,17 +29,73 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 });
 
-// Listen for session handoff from the qoyl.live extension-callback page.
-// The page posts a QOYL_EXT_SESSION message; we save it to chrome.storage.local
-// so the popup and content scripts can read it.
+// Listen for session handoff from auth-relay.js content script
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (
     msg.type === "QOYL_EXT_SESSION_FROM_CS" &&
     sender.origin === QOYL_ORIGIN &&
     msg.data
   ) {
-    chrome.storage.local.set(msg.data);
+    // Only save non-empty tokens
+    if (msg.data.qoyl_access_token) {
+      chrome.storage.local.set(msg.data);
+      console.log("[Qoyl] Session saved from content script relay.");
+    }
   }
+});
+
+// Tab watcher: when a qoyl.live/auth/extension-callback tab finishes loading,
+// inject a script to read the Supabase session from localStorage directly.
+// This is a belt-and-suspenders fallback in case the content script relay fails.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (
+    changeInfo.status !== "complete" ||
+    !tab.url?.startsWith(QOYL_ORIGIN + QOYL_CALLBACK_PATH)
+  ) {
+    return;
+  }
+
+  chrome.scripting.executeScript(
+    {
+      target: { tabId },
+      func: () => {
+        // Read the Supabase session from localStorage.
+        // Key format: sb-<project-ref>-auth-token
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (!key || !key.startsWith("sb-") || !key.endsWith("-auth-token")) continue;
+          try {
+            const raw = localStorage.getItem(key);
+            if (!raw) continue;
+            const parsed = JSON.parse(raw);
+            const session = parsed?.access_token ? parsed : parsed?.currentSession;
+            if (session?.access_token && session?.user) {
+              return {
+                qoyl_access_token: session.access_token,
+                qoyl_user_id: session.user.id,
+                qoyl_email: session.user.email ?? "",
+                qoyl_curl_type: "",
+              };
+            }
+          } catch {
+            // ignore parse errors
+          }
+        }
+        return null;
+      },
+    },
+    (results) => {
+      if (chrome.runtime.lastError) {
+        console.warn("[Qoyl] scripting.executeScript error:", chrome.runtime.lastError.message);
+        return;
+      }
+      const sessionData = results?.[0]?.result;
+      if (sessionData?.qoyl_access_token) {
+        chrome.storage.local.set(sessionData);
+        console.log("[Qoyl] Session saved via tab watcher.");
+      }
+    }
+  );
 });
 
 // On install: open a welcome/sign-in tab
