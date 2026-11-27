@@ -361,26 +361,35 @@ async function run() {
 
 let debounceTimer = null;
 let lastUrl = location.href;
+let runInProgress = false;  // prevent concurrent runs from stomping each other
+
+async function runOnce() {
+  if (runInProgress) return;
+  runInProgress = true;
+  try {
+    await run();
+  } finally {
+    runInProgress = false;
+  }
+}
 
 function scheduleRun() {
   clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(run, DEBOUNCE_MS);
+  debounceTimer = setTimeout(runOnce, DEBOUNCE_MS);
 }
 
 scheduleRun();
 
-const observer = new MutationObserver((mutations) => {
-  // Ignore mutations caused by our own badge being inserted/removed
-  const onlyOurBadge = mutations.every((m) =>
-    Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).every(
-      (n) => n.nodeType === 1 && (n.id === BADGE_ID || n.contains?.(document.getElementById(BADGE_ID)))
-    )
-  );
-  if (onlyOurBadge) return;
+const observer = new MutationObserver(() => {
+  // If the badge is already on the page, Ulta's React DOM churn is not our
+  // concern — don't re-run just because something else changed.
+  if (document.getElementById(BADGE_ID)) return;
+  // If a run is already in flight, the badge will appear shortly — skip.
+  if (runInProgress) return;
 
+  // Only re-run when the URL actually changes (SPA navigation).
   if (location.href !== lastUrl) {
     lastUrl = location.href;
-    removeBadge();
     scheduleRun();
   }
 });
