@@ -263,7 +263,6 @@ function renderScore(target, position, data) {
         <p class="qoyl-sub" style="color:${colors.text}">${getTierSublabel(tier)}${curType ? ` for <strong>${curType}</strong>` : ""}</p>
         <div class="qoyl-actions">
           <a href="https://qoyl.live/search?q=${encodeURIComponent(productName ?? "")}" target="_blank" class="qoyl-link">Full breakdown →</a>
-          <a href="https://qoyl.live/store/checkout" target="_blank" class="qoyl-link">Add to Qoyl cart</a>
         </div>
       </div>
     `;
