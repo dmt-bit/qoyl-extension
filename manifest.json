@@ -22,7 +22,10 @@
     "storage",
     "identity",
     "scripting",
-    "tabs"
+    "tabs",
+    "geolocation",
+    "notifications",
+    "alarms"
   ],
   "host_permissions": [
     "https://qoyl.live/*",
