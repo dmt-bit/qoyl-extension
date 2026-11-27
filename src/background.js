@@ -2,7 +2,8 @@
 // Handles auth token storage and relay between popup and content scripts.
 
 const QOYL_AUTH_URL = "https://qoyl.live/auth?from=extension";
-const QOYL_ORIGIN = "https://qoyl.live";
+// Site redirects to www — match both origins
+const QOYL_ORIGINS = new Set(["https://qoyl.live", "https://www.qoyl.live"]);
 const QOYL_CALLBACK_PATH = "/auth/extension-callback";
 const STORAGE_KEYS = ["qoyl_access_token", "qoyl_user_id", "qoyl_curl_type", "qoyl_email"];
 
@@ -33,7 +34,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (
     msg.type === "QOYL_EXT_SESSION_FROM_CS" &&
-    sender.origin === QOYL_ORIGIN &&
+    QOYL_ORIGINS.has(sender.origin) &&
     msg.data
   ) {
     // Only save non-empty tokens
@@ -48,10 +49,9 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 // inject a script to read the Supabase session from localStorage directly.
 // This is a belt-and-suspenders fallback in case the content script relay fails.
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (
-    changeInfo.status !== "complete" ||
-    !tab.url?.startsWith(QOYL_ORIGIN + QOYL_CALLBACK_PATH)
-  ) {
+  const isCallback = QOYL_ORIGINS.has(new URL(tab.url ?? "http://x").origin) &&
+    new URL(tab.url ?? "http://x").pathname.startsWith(QOYL_CALLBACK_PATH);
+  if (changeInfo.status !== "complete" || !tab.url || !isCallback) {
     return;
   }
 

@@ -26,6 +26,7 @@
   ],
   "host_permissions": [
     "https://qoyl.live/*",
+    "https://www.qoyl.live/*",
     "https://*.amazon.com/*",
     "https://www.ulta.com/*",
     "https://www.sallybeauty.com/*",
@@ -52,7 +53,7 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://qoyl.live/auth/extension-callback*"],
+      "matches": ["https://qoyl.live/auth/extension-callback*", "https://www.qoyl.live/auth/extension-callback*"],
       "js": ["src/auth-relay.js"],
       "run_at": "document_idle"
     }

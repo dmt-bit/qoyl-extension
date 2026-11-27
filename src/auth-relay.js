@@ -3,7 +3,8 @@
 //   1. Listen for the postMessage from the page (fires after Supabase processes the hash).
 //   2. Poll localStorage for the Supabase token directly (belt-and-suspenders).
 
-const QOYL_ORIGIN = "https://qoyl.live";
+// Match both www and non-www
+const QOYL_ORIGINS = new Set(["https://qoyl.live", "https://www.qoyl.live"]);
 
 function relaySession(data) {
   chrome.runtime.sendMessage({
@@ -16,7 +17,7 @@ function relaySession(data) {
 // The extension-callback page posts QOYL_EXT_SESSION once it has the session.
 window.addEventListener("message", (event) => {
   if (
-    event.origin === QOYL_ORIGIN &&
+    QOYL_ORIGINS.has(event.origin) &&
     event.data?.type === "QOYL_EXT_SESSION" &&
     event.data?.data
   ) {
