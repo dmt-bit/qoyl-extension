@@ -48,6 +48,11 @@
       "js": ["src/content.js"],
       "css": ["src/badge.css"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://qoyl.live/auth/extension-callback*"],
+      "js": ["src/auth-relay.js"],
+      "run_at": "document_start"
     }
   ],
   "background": {
