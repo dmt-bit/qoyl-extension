@@ -36,15 +36,33 @@ const RETAILERS = [
     name: "Ulta",
     hostname: /ulta\.com/,
     getProductName: () => {
-      const el =
-        document.querySelector("h1.ProductMainSection__productName") ??
-        document.querySelector("h1[class*='productName']") ??
-        document.querySelector("[class*='ProductMainSection'] h1") ??
-        document.querySelector(".ProductDetail h1") ??
-        document.querySelector("h1");
-      return el?.textContent?.trim() ?? null;
+      // Ulta's h1 has two spans: brand in the first, product name in the
+      // second (class Text-ds--title-5). Grab the title span specifically,
+      // fall back to full h1 text with brand stripped if needed.
+      const titleSpan = document.querySelector("h1 span[class*='title']");
+      if (titleSpan?.textContent?.trim()) return titleSpan.textContent.trim();
+
+      const h1 = document.querySelector("h1");
+      if (!h1) return null;
+
+      // If h1 has a link (brand) followed by more text, grab text after the link
+      const link = h1.querySelector("a");
+      if (link) {
+        // Clone h1, remove the brand link span, return remaining text
+        const clone = h1.cloneNode(true);
+        clone.querySelectorAll("a, span:first-child").forEach((el) => {
+          if (el.querySelector("a") || el.tagName === "A") el.remove();
+        });
+        const remaining = clone.textContent?.trim();
+        if (remaining && remaining.length > 2) return remaining;
+      }
+
+      return h1.textContent?.trim() ?? null;
     },
     getBrandName: () => {
+      // Brand is in the first span's link inside h1
+      const brandLink = document.querySelector("h1 a[href*='/brand/']");
+      if (brandLink?.textContent?.trim()) return brandLink.textContent.trim();
       const el =
         document.querySelector(".ProductMainSection__brandName") ??
         document.querySelector("[class*='brandName']") ??
