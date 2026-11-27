@@ -312,7 +312,6 @@ async function run() {
 
   const brandName = retailer.getBrandName?.() ?? null;
 
-  console.log("[Qoyl] productName:", productName, "| brandName:", brandName);
 
   let target = retailer.getInjectTarget();
   if (!target) {
@@ -353,7 +352,6 @@ async function run() {
     }
 
     const data = await res.json();
-    console.log("[Qoyl] API response:", JSON.stringify(data));
     renderScore(target, position, { ...data, curType: curlType ?? data.curlType });
   } catch {
     renderError(target, position);
