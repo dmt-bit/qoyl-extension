@@ -23,11 +23,19 @@ async function clearSession() {
 function showSignedOut() {
   $("state-signed-out").style.display = "block";
   $("state-signed-in").style.display = "none";
+  $("state-waiting").style.display = "none";
+}
+
+function showWaiting() {
+  $("state-signed-out").style.display = "none";
+  $("state-signed-in").style.display = "none";
+  $("state-waiting").style.display = "block";
 }
 
 function showSignedIn(session) {
   $("state-signed-out").style.display = "none";
   $("state-signed-in").style.display = "block";
+  $("state-waiting").style.display = "none";
 
   const email = session.qoyl_email ?? "";
   $("profile-email").textContent = email || "Signed in";
@@ -48,15 +56,32 @@ async function init() {
   }
 }
 
+// Poll for session after sign-in tab is opened
+function waitForSession() {
+  showWaiting();
+  const interval = setInterval(async () => {
+    const session = await getSession();
+    if (session?.qoyl_access_token) {
+      clearInterval(interval);
+      showSignedIn(session);
+    }
+  }, 800);
+
+  // Stop polling after 2 minutes
+  setTimeout(() => clearInterval(interval), 120000);
+}
+
 // Wire up buttons
 $("btn-signin").addEventListener("click", (e) => {
   e.preventDefault();
-  openQoyl("/auth?from=extension");
+  chrome.runtime.sendMessage({ type: "OPEN_SIGNIN" });
+  waitForSession();
 });
 
 $("btn-signup").addEventListener("click", (e) => {
   e.preventDefault();
-  openQoyl("/auth?from=extension&mode=signup");
+  chrome.runtime.sendMessage({ type: "OPEN_SIGNIN" });
+  waitForSession();
 });
 
 $("btn-shelf").addEventListener("click", () => openQoyl("/dashboard"));
