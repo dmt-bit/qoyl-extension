@@ -1,9 +1,10 @@
-// Qoyl extension popup script
-// Sign-in flow: popup opens auth tab, then polls that tab's localStorage
-// directly using chrome.scripting — no background service worker needed.
+// Qoyl extension popup
+// Sign-in flow: email input directly in the popup — no tabs opened, no redirects.
+// POSTs to qoyl.live/api/auth/extension-token, gets access_token back, saves to
+// chrome.storage.local, shows signed-in state.
 
-const QOYL = "https://qoyl.live";
-const QOYL_WWW = "https://www.qoyl.live";
+const QOYL = "https://www.qoyl.live";
+const API_ENDPOINT = `${QOYL}/api/auth/extension-token`;
 
 function $(id) { return document.getElementById(id); }
 
@@ -17,29 +18,30 @@ async function getSession() {
   );
 }
 
+async function saveSession(data) {
+  return new Promise((resolve) =>
+    chrome.runtime.sendMessage({ type: "SAVE_SESSION", data }, resolve)
+  );
+}
+
 async function clearSession() {
   return new Promise((resolve) =>
     chrome.runtime.sendMessage({ type: "CLEAR_SESSION" }, resolve)
   );
 }
 
-function showSignedOut() {
-  $("state-signed-out").style.display = "block";
+function showSignIn() {
+  $("state-signin").style.display = "block";
   $("state-signed-in").style.display = "none";
-  $("state-waiting").style.display = "none";
-}
-
-function showWaiting(msg) {
-  $("state-signed-out").style.display = "none";
-  $("state-signed-in").style.display = "none";
-  $("state-waiting").style.display = "block";
-  $("waiting-msg").textContent = msg || "Waiting for sign-in…";
+  $("error-msg").style.display = "none";
+  $("error-msg").textContent = "";
+  $("btn-signin").disabled = false;
+  $("btn-signin").textContent = "Sign In";
 }
 
 function showSignedIn(session) {
-  $("state-signed-out").style.display = "none";
+  $("state-signin").style.display = "none";
   $("state-signed-in").style.display = "block";
-  $("state-waiting").style.display = "none";
 
   const email = session.qoyl_email ?? "";
   $("profile-email").textContent = email || "Signed in";
@@ -51,144 +53,66 @@ function showSignedIn(session) {
     : "Complete your hair profile on Qoyl";
 }
 
-// Read the Supabase session from a tab's localStorage directly
-function readSessionFromTab(tabId) {
-  return new Promise((resolve) => {
-    chrome.scripting.executeScript(
-      {
-        target: { tabId },
-        func: () => {
-          for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (!key?.startsWith("sb-") || !key?.endsWith("-auth-token")) continue;
-            try {
-              const parsed = JSON.parse(localStorage.getItem(key) ?? "");
-              const s = parsed?.access_token ? parsed : parsed?.currentSession;
-              if (s?.access_token && s?.user?.id) {
-                return {
-                  qoyl_access_token: s.access_token,
-                  qoyl_user_id: s.user.id,
-                  qoyl_email: s.user.email ?? "",
-                  qoyl_curl_type: "",
-                };
-              }
-            } catch { /* ignore */ }
-          }
-          return null;
-        },
-      },
-      (results) => {
-        if (chrome.runtime.lastError) {
-          resolve(null);
-          return;
-        }
-        resolve(results?.[0]?.result ?? null);
-      }
-    );
-  });
+function showError(msg) {
+  const el = $("error-msg");
+  el.textContent = msg;
+  el.style.display = "block";
+  $("btn-signin").disabled = false;
+  $("btn-signin").textContent = "Sign In";
 }
 
-// Watch a tab until it reaches the callback URL, then extract the session
-function watchTabForSession(tabId) {
-  showWaiting("Sign in with your email in the tab…");
+async function signIn() {
+  const emailInput = $("email-input");
+  const email = emailInput.value.trim().toLowerCase();
 
-  let resolved = false;
-  let pollTimer = null;
-
-  function cleanup() {
-    resolved = true;
-    if (pollTimer) clearTimeout(pollTimer);
-    chrome.tabs.onUpdated.removeListener(onTabUpdated);
-    chrome.tabs.onRemoved.removeListener(onTabRemoved);
+  if (!email || !email.includes("@")) {
+    showError("Please enter a valid email address.");
+    return;
   }
 
-  function isCallbackUrl(url) {
-    try {
-      const u = new URL(url);
-      return (
-        (u.origin === QOYL || u.origin === QOYL_WWW) &&
-        u.pathname.startsWith("/auth/extension-callback")
-      );
-    } catch { return false; }
-  }
+  $("btn-signin").disabled = true;
+  $("btn-signin").textContent = "Signing in…";
+  $("error-msg").style.display = "none";
 
-  async function pollSession(attempt) {
-    if (resolved) return;
-    if (attempt > 20) {
-      cleanup();
-      showSignedOut();
+  try {
+    const res = await fetch(API_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || !data.access_token) {
+      showError(data.error ?? "Sign-in failed. Please try again.");
       return;
     }
 
-    const session = await readSessionFromTab(tabId);
-    if (session?.qoyl_access_token) {
-      cleanup();
-      // Save to extension storage
-      chrome.runtime.sendMessage({ type: "SAVE_SESSION", data: session });
-      // Close the auth tab
-      chrome.tabs.remove(tabId);
-      showSignedIn(session);
-    } else {
-      pollTimer = setTimeout(() => pollSession(attempt + 1), 500);
-    }
-  }
+    // Build the session object the extension uses
+    const session = {
+      qoyl_access_token: data.access_token,
+      qoyl_refresh_token: data.refresh_token ?? "",
+      qoyl_user_id: data.user?.id ?? "",
+      qoyl_email: data.user?.email ?? email,
+      qoyl_curl_type: "",
+    };
 
-  function onTabUpdated(updatedTabId, changeInfo, tab) {
-    if (updatedTabId !== tabId) return;
-
-    // Tab was closed by user before sign-in
-    if (!tab.url) return;
-
-    // Reached callback — start polling for session in localStorage
-    if (changeInfo.status === "complete" && isCallbackUrl(tab.url)) {
-      showWaiting("Signing you in…");
-      pollSession(0);
-    }
-  }
-
-  function onTabRemoved(removedTabId) {
-    if (removedTabId !== tabId && !resolved) {
-      cleanup();
-      showSignedOut();
-    }
-  }
-
-  chrome.tabs.onUpdated.addListener(onTabUpdated);
-  chrome.tabs.onRemoved.addListener(onTabRemoved);
-
-  // Timeout: give up after 3 minutes
-  setTimeout(() => {
-    if (!resolved) {
-      cleanup();
-      showSignedOut();
-    }
-  }, 180000);
-}
-
-async function startSignIn() {
-  // Open auth tab and keep the popup open to watch it
-  chrome.tabs.create({ url: `${QOYL}/auth?from=extension` }, (tab) => {
-    watchTabForSession(tab.id);
-  });
-}
-
-async function init() {
-  const session = await getSession();
-  if (session?.qoyl_access_token) {
+    await saveSession(session);
     showSignedIn(session);
-  } else {
-    showSignedOut();
+  } catch (err) {
+    console.error("[Qoyl popup] sign-in error:", err);
+    showError("Could not reach Qoyl. Check your connection and try again.");
   }
 }
 
+// Wire up buttons
 $("btn-signin").addEventListener("click", (e) => {
   e.preventDefault();
-  startSignIn();
+  signIn();
 });
 
-$("btn-signup").addEventListener("click", (e) => {
-  e.preventDefault();
-  startSignIn();
+$("email-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") signIn();
 });
 
 $("btn-shelf").addEventListener("click", () => openQoyl("/dashboard"));
@@ -196,7 +120,17 @@ $("btn-style-match").addEventListener("click", () => openQoyl("/style-match"));
 
 $("btn-signout").addEventListener("click", async () => {
   await clearSession();
-  showSignedOut();
+  showSignIn();
 });
+
+// Init: check for existing session
+async function init() {
+  const session = await getSession();
+  if (session?.qoyl_access_token) {
+    showSignedIn(session);
+  } else {
+    showSignIn();
+  }
+}
 
 init();

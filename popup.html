@@ -9,7 +9,6 @@
 
     body {
       width: 300px;
-      min-height: 180px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: #F9F5F0;
       color: #1A1510;
@@ -18,7 +17,6 @@
     header {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       padding: 14px 16px 12px;
       border-bottom: 1px solid #EAE4DC;
       background: #fff;
@@ -37,17 +35,41 @@
       color: #9A8E82;
       letter-spacing: 0.08em;
       text-transform: uppercase;
+      margin-top: 1px;
     }
 
     section { padding: 16px; }
 
-    /* Signed-out state */
-    #state-signed-out { display: none; }
-    #state-signed-out .prompt {
+    /* Sign-in form */
+    #state-signin { display: none; }
+
+    .prompt {
       font-size: 13px;
       color: #7A6E65;
       line-height: 1.5;
       margin-bottom: 14px;
+    }
+
+    .email-input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1.5px solid #DDD5C8;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 13px;
+      color: #1A1510;
+      background: #fff;
+      outline: none;
+      margin-bottom: 10px;
+    }
+    .email-input:focus { border-color: #C8A86A; }
+    .email-input::placeholder { color: #B0A898; }
+
+    .error-msg {
+      font-size: 12px;
+      color: #C0392B;
+      margin-bottom: 8px;
+      display: none;
     }
 
     /* Signed-in state */
@@ -123,23 +145,14 @@
       font-weight: 600;
       cursor: pointer;
       text-align: center;
-      text-decoration: none;
       transition: opacity 0.15s;
     }
     .btn:hover { opacity: 0.85; }
+    .btn:disabled { opacity: 0.5; cursor: default; }
 
     .btn-primary {
       background: linear-gradient(135deg, #C8A86A, #A8863A);
       color: #1A1510;
-    }
-
-    .btn-ghost {
-      background: none;
-      border: 1.5px solid #E8E0D5;
-      color: #7A6E65;
-      font-size: 12px;
-      padding: 7px 0;
-      margin-top: 8px;
     }
 
     .links-row {
@@ -170,16 +183,12 @@
     </div>
   </header>
 
-  <!-- Signed out -->
-  <section id="state-signed-out">
-    <p class="prompt">Sign in to Qoyl to see your personalized hair score on any product page as you shop.</p>
-    <a id="btn-signin" href="#" class="btn btn-primary">Sign in to Qoyl</a>
-    <a id="btn-signup" href="#" class="btn btn-ghost">Create a free account</a>
-  </section>
-
-  <!-- Waiting for sign-in -->
-  <section id="state-waiting" style="display:none; text-align:center; padding:28px 16px;">
-    <div id="waiting-msg" style="font-size:13px;color:#7A6E65;line-height:1.6;">Waiting for sign-in…</div>
+  <!-- Sign-in form (inline — no redirect needed) -->
+  <section id="state-signin">
+    <p class="prompt">Enter your email to see personalized hair scores as you shop.</p>
+    <input id="email-input" class="email-input" type="email" placeholder="you@example.com" autocomplete="email" />
+    <div id="error-msg" class="error-msg"></div>
+    <button id="btn-signin" class="btn btn-primary">Sign In</button>
   </section>
 
   <!-- Signed in -->

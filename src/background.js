@@ -5,7 +5,7 @@
 const QOYL_AUTH_URL = "https://qoyl.live/auth?from=extension";
 const QOYL_ORIGINS = new Set(["https://qoyl.live", "https://www.qoyl.live"]);
 const QOYL_CALLBACK_PATH = "/auth/extension-callback";
-const STORAGE_KEYS = ["qoyl_access_token", "qoyl_user_id", "qoyl_curl_type", "qoyl_email"];
+const STORAGE_KEYS = ["qoyl_access_token", "qoyl_refresh_token", "qoyl_user_id", "qoyl_curl_type", "qoyl_email"];
 
 // ── Top-level tab watcher ────────────────────────────────────────────────────
 // Registered at the top level so it survives service worker dormancy.
