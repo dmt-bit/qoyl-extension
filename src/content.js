@@ -2,7 +2,7 @@
 // Runs on product pages at supported retailers. Detects the product,
 // fetches a Qoyl score, and injects a badge near the add-to-cart button.
 
-const QOYL_API = "https://qoyl.live/api/extension/score";
+const QOYL_API = "https://www.qoyl.live/api/extension/score";
 const BADGE_ID = "qoyl-score-badge";
 const DEBOUNCE_MS = 800;
 
