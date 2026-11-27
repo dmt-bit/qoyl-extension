@@ -42,7 +42,7 @@
         "https://*.amazon.com/*/dp/*",
         "https://*.amazon.com/gp/product/*",
         "https://www.ulta.com/p/*",
-        "https://www.sallybeauty.com/*/p/*",
+        "https://www.sallybeauty.com/*",
         "https://www.target.com/p/*",
         "https://www.walmart.com/ip/*",
         "https://www.cvs.com/shop/*",

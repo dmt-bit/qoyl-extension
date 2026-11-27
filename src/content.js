@@ -85,20 +85,28 @@ const RETAILERS = [
       const el =
         document.querySelector("h1.product-name") ??
         document.querySelector("h1[itemprop='name']") ??
-        document.querySelector(".product-detail h1");
+        document.querySelector(".product-detail h1") ??
+        document.querySelector("h1");
       return el?.textContent?.trim() ?? null;
     },
     getBrandName: () => {
-      const el =
-        document.querySelector(".product-brand") ??
-        document.querySelector("[class*='brand']") ??
-        document.querySelector("[itemprop='brand']");
-      return el?.textContent?.trim() ?? null;
+      // Sally puts brand only in <title> as "Brand ProductName | Sally Beauty"
+      // The on-page .product-brand-pdp-by-sm contains the product line, not the brand.
+      const productName = document.querySelector("h1.product-name")?.textContent?.trim() ?? "";
+      const titleText = document.title ?? "";
+      // Title format: "Brand ProductName | ..." — strip everything after " | "
+      const beforePipe = titleText.split("|")[0].trim();
+      if (productName && beforePipe.endsWith(productName)) {
+        const brand = beforePipe.slice(0, beforePipe.length - productName.length).trim();
+        if (brand) return brand;
+      }
+      return null;
     },
+    // Inject above the price block — ".prices" is reliable on Sally PDP pages
     getInjectTarget: () =>
-      document.querySelector(".add-to-cart-btn") ??
-      document.querySelector(".product-add-to-cart") ??
-      document.querySelector("[class*='addToCart']") ??
+      document.querySelector(".prices") ??
+      document.querySelector(".product-price") ??
+      document.querySelector("h1.product-name") ??
       document.querySelector("h1"),
     injectPosition: "beforebegin",
   },

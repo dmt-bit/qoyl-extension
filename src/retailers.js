@@ -62,15 +62,27 @@ export const RETAILERS = [
     name: "Sally Beauty",
     hostname: /sallybeauty\.com/,
     getProductName: () => {
-      const h1 = document.querySelector("h1.product-name, h1[itemprop='name'], .product-detail h1");
+      const h1 =
+        document.querySelector("h1.product-name") ??
+        document.querySelector("h1[itemprop='name']") ??
+        document.querySelector(".product-detail h1") ??
+        document.querySelector("h1");
       return h1?.textContent?.trim() ?? null;
     },
     getBrandName: () => {
-      const brand = document.querySelector(".product-brand, [class*='brand'], [itemprop='brand']");
-      return brand?.textContent?.trim() ?? null;
+      // Brand lives only in <title>: "Brand ProductName | Sally Beauty"
+      const productName = document.querySelector("h1.product-name")?.textContent?.trim() ?? "";
+      const beforePipe = (document.title ?? "").split("|")[0].trim();
+      if (productName && beforePipe.endsWith(productName)) {
+        const brand = beforePipe.slice(0, beforePipe.length - productName.length).trim();
+        if (brand) return brand;
+      }
+      return null;
     },
     getInjectTarget: () =>
-      document.querySelector(".add-to-cart-btn, .product-add-to-cart, [class*='addToCart']") ??
+      document.querySelector(".prices") ??
+      document.querySelector(".product-price") ??
+      document.querySelector("h1.product-name") ??
       document.querySelector("h1"),
     injectPosition: "beforebegin",
   },
