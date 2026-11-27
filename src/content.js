@@ -1,19 +1,179 @@
-// Qoyl Hair Score — content script
+// Qoyl Hair Score — content script (bundled, no ES module imports)
 // Runs on product pages at supported retailers. Detects the product,
 // fetches a Qoyl score, and injects a badge near the add-to-cart button.
 
-import { detectRetailer } from "./retailers.js";
-
 const QOYL_API = "https://qoyl.live/api/extension/score";
 const BADGE_ID = "qoyl-score-badge";
-const DEBOUNCE_MS = 800; // wait for SPAs to settle
+const DEBOUNCE_MS = 800;
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+// ── Retailer detection (inlined from retailers.js) ────────────────────────────
+
+const RETAILERS = [
+  {
+    name: "Amazon",
+    hostname: /amazon\./,
+    getProductName: () => {
+      const title = document.getElementById("productTitle");
+      if (title) return title.textContent?.trim() ?? null;
+      const mTitle = document.querySelector("#title span");
+      return mTitle?.textContent?.trim() ?? null;
+    },
+    getBrandName: () => {
+      const byline = document.getElementById("bylineInfo");
+      if (byline) {
+        const text = byline.textContent?.trim() ?? "";
+        return text.replace(/^(Visit the|Brand:|by)\s*/i, "").replace(/\s+Store$/, "").trim() || null;
+      }
+      return null;
+    },
+    getInjectTarget: () =>
+      document.getElementById("addToCart_feature_div") ??
+      document.getElementById("desktop_buybox") ??
+      document.getElementById("rightCol"),
+    injectPosition: "beforebegin",
+  },
+  {
+    name: "Ulta",
+    hostname: /ulta\.com/,
+    getProductName: () => {
+      const el =
+        document.querySelector("h1.ProductMainSection__productName") ??
+        document.querySelector("h1[class*='productName']") ??
+        document.querySelector("[class*='ProductMainSection'] h1") ??
+        document.querySelector(".ProductDetail h1") ??
+        document.querySelector("h1");
+      return el?.textContent?.trim() ?? null;
+    },
+    getBrandName: () => {
+      const el =
+        document.querySelector(".ProductMainSection__brandName") ??
+        document.querySelector("[class*='brandName']") ??
+        document.querySelector(".brand-name");
+      return el?.textContent?.trim() ?? null;
+    },
+    getInjectTarget: () =>
+      document.querySelector("[class*='ProductAddToCart']") ??
+      document.querySelector("[class*='AddToCart']") ??
+      document.querySelector(".product-add-to-bag") ??
+      document.querySelector("[class*='ProductMainSection__price']") ??
+      document.querySelector("[class*='price']") ??
+      document.querySelector("h1"),
+    injectPosition: "beforebegin",
+  },
+  {
+    name: "Sally Beauty",
+    hostname: /sallybeauty\.com/,
+    getProductName: () => {
+      const el =
+        document.querySelector("h1.product-name") ??
+        document.querySelector("h1[itemprop='name']") ??
+        document.querySelector(".product-detail h1");
+      return el?.textContent?.trim() ?? null;
+    },
+    getBrandName: () => {
+      const el =
+        document.querySelector(".product-brand") ??
+        document.querySelector("[class*='brand']") ??
+        document.querySelector("[itemprop='brand']");
+      return el?.textContent?.trim() ?? null;
+    },
+    getInjectTarget: () =>
+      document.querySelector(".add-to-cart-btn") ??
+      document.querySelector(".product-add-to-cart") ??
+      document.querySelector("[class*='addToCart']") ??
+      document.querySelector("h1"),
+    injectPosition: "beforebegin",
+  },
+  {
+    name: "Target",
+    hostname: /target\.com/,
+    getProductName: () => {
+      const el =
+        document.querySelector("[data-test='product-title']") ??
+        document.querySelector("h1[class*='Heading']");
+      return el?.textContent?.trim() ?? null;
+    },
+    getBrandName: () => {
+      const el =
+        document.querySelector("[data-test='product-brand']") ??
+        document.querySelector("a[class*='brand']");
+      return el?.textContent?.trim() ?? null;
+    },
+    getInjectTarget: () =>
+      document.querySelector("[data-test='addToCartButton']") ??
+      document.querySelector("[data-test='shippingBlock']") ??
+      document.querySelector("h1"),
+    injectPosition: "beforebegin",
+  },
+  {
+    name: "Walmart",
+    hostname: /walmart\.com/,
+    getProductName: () => {
+      const el =
+        document.querySelector("h1[itemprop='name']") ??
+        document.querySelector("[class*='prod-ProductTitle']") ??
+        document.querySelector("h1.f3");
+      return el?.textContent?.trim() ?? null;
+    },
+    getBrandName: () => {
+      const el =
+        document.querySelector("[class*='prod-brandName']") ??
+        document.querySelector("[itemprop='brand']");
+      return el?.textContent?.trim() ?? null;
+    },
+    getInjectTarget: () =>
+      document.querySelector("[class*='prod-blitz-copy']") ??
+      document.querySelector("[class*='add-to-cart']") ??
+      document.querySelector("h1"),
+    injectPosition: "beforebegin",
+  },
+  {
+    name: "CVS",
+    hostname: /cvs\.com/,
+    getProductName: () => {
+      const el =
+        document.querySelector("h1.productName") ??
+        document.querySelector("h1[class*='product-name']") ??
+        document.querySelector(".product-details h1");
+      return el?.textContent?.trim() ?? null;
+    },
+    getBrandName: () => null,
+    getInjectTarget: () =>
+      document.querySelector(".add-to-cart") ??
+      document.querySelector("[class*='addToCart']") ??
+      document.querySelector("h1"),
+    injectPosition: "beforebegin",
+  },
+  {
+    name: "Walgreens",
+    hostname: /walgreens\.com/,
+    getProductName: () => {
+      const el =
+        document.querySelector("h1.product-name") ??
+        document.querySelector("h1[class*='productName']") ??
+        document.querySelector("#productTitle");
+      return el?.textContent?.trim() ?? null;
+    },
+    getBrandName: () => null,
+    getInjectTarget: () =>
+      document.querySelector(".add-to-cart-btn") ??
+      document.querySelector("[class*='AddToCart']") ??
+      document.querySelector("h1"),
+    injectPosition: "beforebegin",
+  },
+];
+
+function detectRetailer() {
+  const hostname = window.location.hostname;
+  return RETAILERS.find((r) => r.hostname.test(hostname)) ?? null;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function getTierColor(tier) {
-  if (tier === "green")  return { bg: "#F0FAF0", border: "#4CAF50", text: "#2E7D32", dot: "#4CAF50" };
-  if (tier === "amber")  return { bg: "#FFF8F0", border: "#C8A86A", text: "#8B6914", dot: "#C8A86A" };
-  return                        { bg: "#FFF5F5", border: "#E57373", text: "#C62828", dot: "#E57373" };
+  if (tier === "green") return { bg: "#F0FAF0", border: "#4CAF50", text: "#2E7D32", dot: "#4CAF50" };
+  if (tier === "amber") return { bg: "#FFF8F0", border: "#C8A86A", text: "#8B6914", dot: "#C8A86A" };
+  return                       { bg: "#FFF5F5", border: "#E57373", text: "#C62828", dot: "#E57373" };
 }
 
 function getTierLabel(tier, score) {
@@ -53,7 +213,6 @@ function renderScore(target, position, data) {
   removeBadge();
   const { score, tier, productName, curType, notInCatalog } = data;
   const colors = getTierColor(tier);
-
   const el = document.createElement("div");
   el.id = BADGE_ID;
 
@@ -77,7 +236,7 @@ function renderScore(target, position, data) {
         </div>
         <p class="qoyl-sub" style="color:${colors.text}">${getTierSublabel(tier)}${curType ? ` for <strong>${curType}</strong>` : ""}</p>
         <div class="qoyl-actions">
-          <a href="https://qoyl.live/search?q=${encodeURIComponent(productName ?? '')}" target="_blank" class="qoyl-link">Full breakdown →</a>
+          <a href="https://qoyl.live/search?q=${encodeURIComponent(productName ?? "")}" target="_blank" class="qoyl-link">Full breakdown →</a>
           <a href="https://qoyl.live/store/checkout" target="_blank" class="qoyl-link">Add to Qoyl cart</a>
         </div>
       </div>
@@ -135,7 +294,6 @@ async function run() {
 
   const brandName = retailer.getBrandName?.() ?? null;
 
-  // Wait for inject target — some SPAs render it late
   let target = retailer.getInjectTarget();
   if (!target) {
     await new Promise((r) => setTimeout(r, 1200));
@@ -145,10 +303,8 @@ async function run() {
 
   const position = retailer.injectPosition ?? "beforebegin";
 
-  // Show loading state immediately
   renderLoading(target, position);
 
-  // Re-resolve target after inserting loading badge (DOM may shift)
   const freshTarget = retailer.getInjectTarget() ?? target;
 
   try {
@@ -182,8 +338,6 @@ async function run() {
 }
 
 // ── Entry point ───────────────────────────────────────────────────────────────
-// Debounce handles SPAs where the URL changes without a full page load
-// (Amazon, Target). MutationObserver watches for major DOM changes.
 
 let debounceTimer = null;
 let lastUrl = location.href;
@@ -193,10 +347,8 @@ function scheduleRun() {
   debounceTimer = setTimeout(run, DEBOUNCE_MS);
 }
 
-// Initial run
 scheduleRun();
 
-// SPA navigation detection
 const observer = new MutationObserver(() => {
   if (location.href !== lastUrl) {
     lastUrl = location.href;
