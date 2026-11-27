@@ -1,0 +1,116 @@
+/* Qoyl badge styles — injected on product pages */
+
+#qoyl-score-badge {
+  all: initial;
+  display: block;
+  margin: 12px 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+#qoyl-score-badge * {
+  all: unset;
+  box-sizing: border-box;
+}
+
+#qoyl-score-badge .qoyl-badge {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1.5px solid #E8E0D5;
+  border-radius: 10px;
+  background: #FDFBF8;
+  max-width: 400px;
+}
+
+#qoyl-score-badge .qoyl-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#qoyl-score-badge .qoyl-wordmark {
+  font-family: Georgia, serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1A1510;
+  text-decoration: none;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+}
+
+#qoyl-score-badge .qoyl-wordmark:hover {
+  color: #C8A86A;
+}
+
+#qoyl-score-badge .qoyl-score-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.01em;
+}
+
+#qoyl-score-badge .qoyl-tier-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#qoyl-score-badge .qoyl-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 100px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+#qoyl-score-badge .qoyl-pill--loading {
+  background: #F5F0EA;
+  color: #9A8E82;
+  animation: qoyl-pulse 1.4s ease-in-out infinite;
+}
+
+#qoyl-score-badge .qoyl-sub {
+  font-size: 12px;
+  color: #7A6E65;
+  line-height: 1.4;
+  margin: 0;
+}
+
+#qoyl-score-badge .qoyl-sub strong {
+  font-weight: 600;
+  color: inherit;
+}
+
+#qoyl-score-badge .qoyl-actions {
+  display: flex;
+  gap: 14px;
+  margin-top: 2px;
+}
+
+#qoyl-score-badge .qoyl-link {
+  font-size: 12px;
+  font-weight: 500;
+  color: #C8A86A;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+#qoyl-score-badge .qoyl-link:hover {
+  color: #A8863A;
+}
+
+@keyframes qoyl-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
