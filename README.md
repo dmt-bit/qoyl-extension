@@ -1,85 +1,40 @@
 # Qoyl Hair Score — Chrome Extension
 
-Shows your personalized Qoyl hair score on any supported product page as you shop.
+Chrome extension that shows a personalized Qoyl hair score on product pages while you shop, so you can see whether a product is a match for your hair before you buy.
 
-## Supported retailers (v1)
-- Amazon
-- Ulta Beauty
-- Sally Beauty
-- Target
-- Walmart
-- CVS
-- Walgreens
+Qoyl is a beauty intelligence platform for indie hair care. Style Match, score reports, and checkout are live on the web app. This extension brings the score to Amazon, Ulta Beauty, Sally Beauty, Target, Walmart, CVS, and Walgreens.
 
-## Development setup
+## Features
 
-1. Open Chrome and go to `chrome://extensions`
-2. Enable **Developer mode** (top right toggle)
-3. Click **Load unpacked** and select this folder
-4. The extension icon appears in your toolbar
-
-No build step required — this is vanilla JS/CSS (Manifest V3).
+- **Score badge on product pages.** The extension reads the product name (and the brand, when the page has one), asks Qoyl for a score, and injects a badge near the add-to-cart button. Results are shown as a score out of 100 in three tiers: great match, decent match, or poor match. A “Full breakdown” link opens the product on Qoyl. If the product is not in the catalog yet, the badge says so and links to search.
+- **Sign in from the toolbar.** Enter the email on your Qoyl account in the popup to personalize scores. Once signed in, the popup shows your email and curl type (if your hair profile is complete) and links out to Style Match and your Qoyl dashboard.
+- **Nearby-store notifications.** If you are signed in and have allowed location access, the extension periodically checks whether you are near an Ulta, Sally Beauty, Target, Walmart, CVS, or Walgreens that is likely open, and can notify you with a product recommendation for your hair. Notifications are limited so they do not fire repeatedly for the same store.
 
 ## How it works
 
-1. User installs the extension and signs in to their Qoyl account
-2. On any supported product page, the content script detects the product name
-3. It calls `POST https://qoyl.live/api/extension/score` with the product name
-4. The API looks up the product in Qoyl's catalog and scores it against the user's hair profile
-5. A score badge is injected just above the add-to-cart button
+Manifest V3 Chrome extension written in vanilla JavaScript and CSS. There is no build step.
 
-## Auth flow
+- A content script runs on supported retailer product pages, detects the product, and `POST`s to `https://www.qoyl.live/api/extension/score`. When you are signed in, the request includes your account token so the score can be personalized to your hair profile.
+- The toolbar popup signs in via `https://www.qoyl.live/api/auth/extension-token` and stores the session in `chrome.storage.local`.
+- A background service worker holds the session and, for signed-in users, can check location, call Qoyl’s store-location and nearby-product APIs, and show a Chrome notification.
 
-The extension stores the Qoyl access token in `chrome.storage.local` after sign-in.
-The token is passed as a `Bearer` header on each score request so scores are
-personalized to the user's curl type and porosity.
+The consumer web app is in [qoyl-beta](https://github.com/dmt-bit/qoyl-beta). The brand-facing app is in [qoyl-business](https://github.com/dmt-bit/qoyl-business).
 
-Scores work without auth too — they just show a generic compatibility rating
-rather than a personalized one.
+## Install and run locally
 
-## Files
+1. Open Chrome and go to `chrome://extensions`.
+2. Turn on **Developer mode** (top right).
+3. Click **Load unpacked** and select this folder.
+4. The Qoyl icon appears in the toolbar. Pin it if you want it visible.
+5. Open a product page at a supported retailer, or click the icon and sign in with your Qoyl email.
 
-```
-manifest.json         Chrome extension manifest (v3)
-popup.html            Toolbar popup UI
-src/
-  popup.js            Popup logic (sign-in state, navigation)
-  content.js          Injected on product pages — badge rendering
-  background.js       Service worker — auth relay, install handler
-  retailers.js        DOM selectors per retailer (add new ones here)
-  badge.css           Badge styles (injected alongside content.js)
-icons/
-  icon-16.png         (copy from qoyl-beta/public/icons/icon-192.png and resize)
-  icon-48.png
-  icon-128.png
-```
+Chrome may ask for location and notification permission when those features run.
 
-## Adding a new retailer
+## Status
 
-Edit `src/retailers.js` and add an entry to the `RETAILERS` array:
+Version 1.0.0. Load this folder unpacked to run it in Chrome. The repo does not document a Chrome Web Store listing.
 
-```js
-{
-  name: "New Retailer",
-  hostname: /newretailer\.com/,
-  getProductName: () => document.querySelector("h1.product-title")?.textContent?.trim() ?? null,
-  getBrandName: () => null,
-  getInjectTarget: () => document.querySelector(".add-to-cart"),
-  injectPosition: "beforebegin",
-}
-```
+## Links
 
-Also add the hostname to `host_permissions` in `manifest.json` and the URL
-pattern to the `content_scripts.matches` array.
-
-## Publishing to Chrome Web Store
-
-1. Zip the extension folder (exclude `.git`, `node_modules`, `README.md`)
-2. Go to [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)
-3. Pay the one-time $5 developer fee if not already done
-4. Upload the zip, fill in store listing, submit for review (~1-3 weeks)
-
-## API endpoint
-
-The extension calls `POST https://qoyl.live/api/extension/score`.
-See `qoyl-beta/app/api/extension/score/route.ts` for the implementation.
+- Live product: [https://qoyl.live](https://qoyl.live)
+- Case study: [https://www.dailytwine.xyz/case-study-qoyl.html](https://www.dailytwine.xyz/case-study-qoyl.html)
